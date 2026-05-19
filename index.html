@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ESG Regulatory Dashboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap');
+  :root {
+    --bg:#0e0f11;--surface:#16181c;--surface2:#1e2026;--border:#2a2d35;--border2:#353840;
+    --text:#e8eaf0;--text2:#9498a8;--text3:#5a5e70;
+    --green:#22c97a;--green-dim:#1a3d2e;--amber:#f0b429;--amber-dim:#3a2e12;
+    --red:#f06060;--red-dim:#3a1a1a;--blue:#5b9cf6;--blue-dim:#1a2640;
+    --purple:#a78bfa;--purple-dim:#2a1f40;--gray-dim:#2a2d35;--accent:#22c97a;
+    --mono:'DM Mono',monospace;--serif:'Instrument Serif',serif;--sans:'DM Sans',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;font-size:14px;line-height:1.6;}
+  .app{display:grid;grid-template-columns:300px 1fr;min-height:100vh;}
+
+  /* Sidebar */
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);padding:24px 18px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh;overflow-y:auto;}
+  .logo{display:flex;align-items:baseline;gap:8px;padding-bottom:18px;border-bottom:1px solid var(--border);}
+  .logo-mark{font-family:var(--serif);font-size:21px;color:var(--text);font-style:italic;}
+  .logo-tag{font-family:var(--mono);font-size:9px;color:var(--accent);letter-spacing:.12em;text-transform:uppercase;background:var(--green-dim);border:1px solid var(--green);border-radius:3px;padding:1px 5px;}
+  .sec-lbl{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin-bottom:8px;}
+  .field-group{display:flex;flex-direction:column;gap:11px;}
+  label{display:flex;flex-direction:column;gap:5px;}
+  label span{font-size:11px;color:var(--text2);font-weight:500;letter-spacing:.03em;}
+  select{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-family:var(--mono);font-size:12px;width:100%;transition:border-color .15s;-webkit-appearance:none;}
+  select:focus{outline:none;border-color:var(--accent);}
+  select option{background:var(--surface2);}
+  .checkbox-group{display:flex;flex-direction:column;gap:7px;}
+  .checkbox-row{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text2);}
+  .checkbox-row input[type=checkbox]{width:14px;height:14px;padding:0;cursor:pointer;accent-color:var(--accent);}
+  .btn-primary{background:var(--accent);color:#0a1a12;border:none;padding:10px;border-radius:7px;font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:opacity .15s,transform .1s;width:100%;}
+  .btn-primary:hover{opacity:.88;}
+  .btn-primary:active{transform:scale(.98);}
+  .btn-primary:disabled{opacity:.35;cursor:not-allowed;}
+  .btn-secondary{background:transparent;color:var(--purple);border:1px solid var(--purple);padding:9px;border-radius:7px;font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background .15s,opacity .15s;width:100%;display:flex;align-items:center;justify-content:center;gap:6px;}
+  .btn-secondary:hover{background:var(--purple-dim);}
+  .btn-secondary:disabled{opacity:.35;cursor:not-allowed;}
+  .btn-group{display:flex;flex-direction:column;gap:8px;}
+  .upd-status{font-family:var(--mono);font-size:10px;color:var(--text3);text-align:center;min-height:14px;transition:color .2s;}
+  .upd-status.running{color:var(--purple);}
+  .upd-status.done{color:var(--accent);}
+  .upd-status.err{color:var(--red);}
+  .disclaimer{font-size:10px;color:var(--text3);line-height:1.5;border-top:1px solid var(--border);padding-top:12px;margin-top:auto;}
+
+  /* Main */
+  .main{display:flex;flex-direction:column;min-height:100vh;}
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 26px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;}
+  .topbar-title{font-family:var(--serif);font-size:17px;font-style:italic;}
+  .topbar-meta{font-family:var(--mono);font-size:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .meta-pill{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:3px 8px;color:var(--text2);}
+  .meta-green{color:var(--accent);}
+  .meta-purple{color:var(--purple);}
+  .content{padding:24px;flex:1;display:flex;flex-direction:column;gap:22px;}
+
+  /* States */
+  .empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;color:var(--text3);padding:60px 20px;}
+  .empty-state .big{font-family:var(--serif);font-size:30px;font-style:italic;opacity:.35;}
+  .empty-state p{font-size:12px;max-width:300px;}
+  .loading-state{display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:60px;}
+  .loading-state.active{display:flex;}
+  .spinner{width:26px;height:26px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;}
+  .spinner.purple{border-top-color:var(--purple);}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loading-msg{font-family:var(--mono);font-size:11px;color:var(--text3);}
+  .error-banner{background:var(--red-dim);border:1px solid var(--red);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--red);display:none;}
+  .error-banner.active{display:block;}
+
+  /* Summary */
+  .summary-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+  .summary-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:3px;}
+  .summary-card .val{font-family:var(--serif);font-size:26px;font-style:italic;}
+  .summary-card .lbl{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);}
+  .val.c-red{color:var(--red);}
+  .val.c-amber{color:var(--amber);}
+  .val.c-blue{color:var(--blue);}
+  .val.c-gray{color:var(--text3);}
+
+  /* Update panel */
+  .update-panel{background:var(--purple-dim);border:1px solid var(--purple);border-radius:9px;padding:14px 16px;display:none;flex-direction:column;gap:10px;}
+  .update-panel.active{display:flex;}
+  .upanel-hdr{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--purple);}
+  .pulse-dot{width:7px;height:7px;border-radius:50%;background:var(--purple);animation:pulse 1.5s ease-in-out infinite;flex-shrink:0;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .upanel-close{background:none;border:none;color:var(--text3);font-size:16px;cursor:pointer;margin-left:auto;padding:0 2px;}
+  .upanel-items{display:flex;flex-direction:column;gap:8px;}
+  .upanel-item{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:10px 12px;}
+  .upanel-item.changed{border-left:3px solid var(--amber);}
+  .upanel-item.unchanged{border-left:3px solid var(--border);}
+  .upanel-item-name{font-size:12px;font-weight:600;color:var(--text);margin-bottom:3px;}
+  .upanel-item-text{font-size:11.5px;color:var(--text2);line-height:1.5;}
+  .upanel-item-src{font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:4px;word-break:break-all;}
+
+  /* Timeline */
+  .sec-hdr{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin-bottom:10px;display:flex;align-items:center;gap:10px;}
+  .sec-hdr::after{content:'';flex:1;height:1px;background:var(--border);}
+  .timeline{display:flex;flex-direction:column;}
+  .tl-year{display:grid;grid-template-columns:60px 1fr;align-items:stretch;}
+  .year-lbl{display:flex;align-items:flex-start;padding-top:16px;justify-content:flex-end;padding-right:18px;}
+  .year-num{font-family:var(--serif);font-size:14px;font-style:italic;color:var(--text3);}
+  .year-num.cur{color:var(--accent);font-size:16px;}
+  .year-track{position:relative;border-left:1px solid var(--border);padding:10px 0 10px 18px;display:flex;flex-direction:column;gap:8px;}
+  .year-track::before{content:'';position:absolute;left:-4px;top:20px;width:7px;height:7px;border-radius:50%;background:var(--border2);border:1px solid var(--border2);}
+  .tl-year:first-child .year-track::before{background:var(--accent);border-color:var(--accent);}
+
+  /* Cards */
+  .reg-card{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;transition:border-color .15s;position:relative;}
+  .reg-card:hover{border-color:var(--border2);}
+  .reg-card.mandatory{border-left:3px solid var(--red);}
+  .reg-card.watch{border-left:3px solid var(--amber);}
+  .reg-card.not-applicable{border-left:3px solid var(--border);opacity:.5;}
+  .reg-card.voluntary{border-left:3px solid var(--blue);}
+  .reg-card.has-update{border-color:var(--purple);}
+
+  .upd-badge{display:none;position:absolute;top:9px;right:52px;background:var(--purple-dim);border:1px solid var(--purple);border-radius:3px;padding:1px 5px;font-family:var(--mono);font-size:9px;color:var(--purple);letter-spacing:.06em;text-transform:uppercase;}
+  .reg-card.has-update .upd-badge{display:inline;}
+
+  /* Threshold chips — the key new feature */
+  .threshold-row{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;align-items:center;}
+  .chip{font-family:var(--mono);font-size:9px;letter-spacing:.04em;padding:2px 6px;border-radius:3px;display:inline-flex;align-items:center;gap:3px;}
+  .chip.met{background:var(--green-dim);color:var(--green);border:1px solid var(--green);}
+  .chip.unmet{background:var(--red-dim);color:var(--red);border:1px solid var(--red);}
+  .chip.na{background:var(--gray-dim);color:var(--text3);border:1px solid var(--border);}
+  .chip.info{background:var(--surface2);color:var(--text2);border:1px solid var(--border);}
+
+  .reg-name{font-weight:600;font-size:13px;color:var(--text);margin-bottom:2px;}
+  .reg-desc{font-size:12px;color:var(--text2);line-height:1.5;}
+  .reg-meta{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap;align-items:center;}
+  .tag{font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:3px;}
+  .tag.mandatory{background:var(--red-dim);color:var(--red);border:1px solid var(--red);}
+  .tag.watch{background:var(--amber-dim);color:var(--amber);border:1px solid var(--amber);}
+  .tag.not-applicable{background:var(--gray-dim);color:var(--text3);border:1px solid var(--border);}
+  .tag.voluntary{background:var(--blue-dim);color:var(--blue);border:1px solid var(--blue);}
+  .tag.scope{background:var(--surface2);color:var(--text2);border:1px solid var(--border);}
+  .tag.flagged{background:var(--amber-dim);color:var(--amber);border:1px solid var(--amber);}
+  .status-badge{flex-shrink:0;padding:3px 9px;border-radius:5px;font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.04em;text-align:center;margin-top:2px;}
+  .status-badge.mandatory{background:var(--red-dim);color:var(--red);}
+  .status-badge.watch{background:var(--amber-dim);color:var(--amber);}
+  .status-badge.not-applicable{background:var(--gray-dim);color:var(--text3);}
+  .status-badge.voluntary{background:var(--blue-dim);color:var(--blue);}
+
+  .ai-analysis{font-size:11.5px;color:var(--text2);line-height:1.6;margin-top:7px;padding-top:7px;border-top:1px solid var(--border);grid-column:1 / -1;}
+  .card-upd-note{display:none;font-size:11px;color:var(--purple);line-height:1.5;margin-top:6px;padding:6px 9px;background:var(--purple-dim);border-radius:5px;grid-column:1 / -1;}
+  .reg-card.has-update .card-upd-note{display:block;}
+
+  ::-webkit-scrollbar{width:5px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="logo">
+      <span class="logo-mark">Regulatory Radar</span>
+      <span class="logo-tag">ESG</span>
+    </div>
+
+    <div>
+      <div class="sec-lbl">Company Profile</div>
+      <div class="field-group">
+        <label><span>Annual Global Revenue (USD)</span>
+          <select id="revenue" onchange="onProfileChange()">
+            <option value="under_50m">Under $50M</option>
+            <option value="50m_500m">$50M – $500M</option>
+            <option value="500m_1b">$500M – $1B</option>
+            <option value="over_1b" selected>Over $1B</option>
+          </select>
+        </label>
+        <label><span>Total Employees (Global)</span>
+          <select id="employees" onchange="onProfileChange()">
+            <option value="under_250">Under 250</option>
+            <option value="250_1000">250 – 1,000</option>
+            <option value="over_1000" selected>Over 1,000</option>
+          </select>
+        </label>
+        <label><span>EU Net Revenue (parent level)</span>
+          <select id="eu_revenue" onchange="onProfileChange()">
+            <option value="none">None / Minimal</option>
+            <option value="under_150m">Under €150M</option>
+            <option value="150m_450m">€150M – €450M</option>
+            <option value="over_450m" selected>Over €450M</option>
+          </select>
+        </label>
+        <label><span>EU Subsidiary Revenue (largest sub)</span>
+          <select id="eu_sub_revenue" onchange="onProfileChange()">
+            <option value="none">No EU subsidiaries</option>
+            <option value="under_40m">Under €40M</option>
+            <option value="40m_200m">€40M – €200M</option>
+            <option value="over_200m" selected>Over €200M</option>
+          </select>
+        </label>
+        <label><span>EU Employees (largest subsidiary)</span>
+          <select id="eu_employees" onchange="onProfileChange()">
+            <option value="none">No EU subsidiaries</option>
+            <option value="under_250">Under 250</option>
+            <option value="250_1000">250 – 1,000</option>
+            <option value="over_1000" selected>Over 1,000</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-lbl">Operations</div>
+      <div class="field-group">
+        <label><span>Jurisdiction Structure</span>
+          <select id="jurisdiction" onchange="onProfileChange()">
+            <option value="us_eu" selected>US HQ + EU subsidiaries</option>
+            <option value="us_only">US only</option>
+            <option value="eu_only">EU only</option>
+            <option value="global">Multi-jurisdiction</option>
+          </select>
+        </label>
+        <label><span>Industry</span>
+          <select id="industry" onchange="onProfileChange()">
+            <option value="bicycle" selected>Bicycle / Consumer goods</option>
+            <option value="manufacturing">General manufacturing</option>
+            <option value="retail">Retail</option>
+            <option value="technology">Technology</option>
+            <option value="financial">Financial services</option>
+          </select>
+        </label>
+        <label><span>Does business in California?</span>
+          <select id="california" onchange="onProfileChange()">
+            <option value="yes" selected>Yes</option>
+            <option value="no">No</option>
+            <option value="unknown">Unknown</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-lbl">Show Regulations</div>
+      <div class="checkbox-group">
+        <label class="checkbox-row"><input type="checkbox" id="show_mandatory" checked onchange="rerender()"> Mandatory</label>
+        <label class="checkbox-row"><input type="checkbox" id="show_watch" checked onchange="rerender()"> Watch / Enjoined</label>
+        <label class="checkbox-row"><input type="checkbox" id="show_voluntary" checked onchange="rerender()"> Voluntary frameworks</label>
+        <label class="checkbox-row"><input type="checkbox" id="show_na" onchange="rerender()"> Not applicable</label>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn-primary" id="runBtn" onclick="runAnalysis()">▶ Assess Applicability</button>
+      <button class="btn-secondary" id="updateBtn" onclick="checkForUpdates()" disabled>⟳ Check for Updates</button>
+      <div class="upd-status" id="updStatus"></div>
+    </div>
+
+    <div class="disclaimer">
+      <strong style="color:var(--text2)">Disclaimer:</strong> AI-generated analysis for reference only. Not legal or compliance advice. Threshold logic is rule-based; AI provides plain-English context. Verify with qualified counsel before acting.
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title">ESG Regulatory Timeline</span>
+      <div class="topbar-meta">
+        <span class="meta-pill" id="profile-pill">No profile assessed</span>
+        <span class="meta-pill meta-green" id="last-assessed" style="display:none"></span>
+        <span class="meta-pill meta-purple" id="last-searched" style="display:none"></span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="error-banner" id="errorBanner"></div>
+
+      <div class="update-panel" id="updatePanel">
+        <div class="upanel-hdr">
+          <div class="pulse-dot"></div>
+          <span>Regulatory update scan results</span>
+          <button class="upanel-close" onclick="document.getElementById('updatePanel').classList.remove('active')">×</button>
+        </div>
+        <div class="upanel-items" id="updateItems"></div>
+      </div>
+
+      <div class="empty-state" id="emptyState">
+        <div class="big">Configure & assess</div>
+        <p>Set your company parameters, then click <strong style="color:var(--text2)">Assess Applicability</strong>.</p>
+        <p style="margin-top:8px;font-size:11px;">Threshold logic is deterministic — statuses are computed from your inputs, not guessed by AI. AI provides plain-English context only.</p>
+      </div>
+
+      <div class="loading-state" id="loadingState">
+        <div class="spinner" id="mainSpinner"></div>
+        <div class="loading-msg" id="loadingMsg">Generating explanations...</div>
+      </div>
+
+      <div id="results" style="display:none;flex-direction:column;gap:22px;"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// REGULATION REGISTRY
+// Each regulation has a computeStatus(p) function that applies deterministic
+// threshold logic. Returns { status, thresholds[] }
+// status: 'MANDATORY' | 'WATCH' | 'VOLUNTARY' | 'NOT_APPLICABLE'
+// thresholds: array of { label, met: true|false|null (null = info only) }
+// ─────────────────────────────────────────────────────────────────────────────
+const REGS = [
+  {
+    id: 'ca_sb253',
+    short: 'CA SB 253 — GHG Emissions',
+    year: 2026,
+    deadline: 'Aug 10, 2026 (Sc.1+2) · 2027 (Sc.3)',
+    scope: 'Annual public GHG disclosure (Scopes 1, 2, 3)',
+    jur: 'US / California',
+    framework: 'GHG Protocol',
+    hint: 'active',
+    searchQ: 'California SB 253 CARB 2026 compliance requirements update',
+    computeStatus(p) {
+      const revenueOk = p.revenue === 'over_1b';
+      const caOk = p.california === 'yes';
+      const thresholds = [
+        { label: '>$1B revenue', met: revenueOk },
+        { label: 'Does business in CA', met: caOk },
+      ];
+      const status = (revenueOk && caOk) ? 'MANDATORY'
+        : (p.california === 'unknown') ? 'WATCH'
+        : 'NOT_APPLICABLE';
+      return { status, thresholds };
+    }
+  },
+  {
+    id: 'ca_sb261',
+    short: 'CA SB 261 — Climate Risk',
+    year: 2026,
+    deadline: 'TBD — enforcement enjoined (9th Circuit)',
+    scope: 'Biennial climate risk report (TCFD-aligned)',
+    jur: 'US / California',
+    framework: 'TCFD / ISSB S2',
+    hint: 'enjoined',
+    searchQ: 'California SB 261 Ninth Circuit injunction 2026 enforcement status',
+    computeStatus(p) {
+      const revenueOk = ['over_1b','500m_1b'].includes(p.revenue);
+      const caOk = p.california === 'yes';
+      const thresholds = [
+        { label: '>$500M revenue', met: revenueOk },
+        { label: 'Does business in CA', met: caOk },
+        { label: 'Currently enjoined', met: null },
+      ];
+      // In scope but enjoined = WATCH regardless
+      const status = (revenueOk && caOk) ? 'WATCH'
+        : (p.california === 'unknown') ? 'WATCH'
+        : 'NOT_APPLICABLE';
+      return { status, thresholds };
+    }
+  },
+  {
+    id: 'csrd_sub',
+    short: 'EU CSRD — Subsidiary Level',
+    year: 2026,
+    deadline: '2026 for FY2025 (qualifying subsidiaries)',
+    scope: 'ESRS sustainability disclosure — EU entity',
+    jur: 'EU',
+    framework: 'ESRS (post-Omnibus)',
+    hint: 'active',
+    searchQ: 'EU CSRD Omnibus subsidiary reporting 2026 threshold 1000 employees update',
+    computeStatus(p) {
+      // Post-Omnibus (Directive 2026/470): EU entity standalone test requires BOTH:
+      //   >1,000 employees AND >€450M net turnover (strict AND — neither alone is sufficient)
+      // Note: the non-EU parent consolidated path (>€450M EU revenue + sub >€200M) triggers
+      // the PARENT's 2029 consolidated obligation — it does NOT create a standalone 2026
+      // subsidiary filing requirement. That obligation is captured in csrd_parent.
+      const hasEuSub = p.eu_sub_revenue !== 'none' && p.eu_employees !== 'none';
+      const empOk = p.eu_employees === 'over_1000';        // >1,000 employees — required
+      const revOk = p.eu_sub_revenue === 'over_200m';      // best proxy for >€450M we have
+      // Both conditions must be true simultaneously
+      const bothMet = empOk && revOk;
+      const thresholds = [
+        { label: 'Has EU subsidiary', met: hasEuSub },
+        { label: 'EU sub >1,000 employees (AND required)', met: hasEuSub ? empOk : false },
+        { label: 'EU sub >€450M revenue (AND required)', met: hasEuSub ? revOk : false },
+        { label: 'Both thresholds must be met simultaneously', met: null },
+      ];
+      let status;
+      if (!hasEuSub) {
+        status = 'NOT_APPLICABLE';
+      } else if (bothMet) {
+        status = 'MANDATORY';
+      } else if (empOk || revOk) {
+        // One threshold met but not both — flag as WATCH so user knows they're close
+        // but clearly not in scope until both conditions are satisfied
+        status = 'WATCH';
+      } else {
+        status = 'NOT_APPLICABLE';
+      }
+      return { status, thresholds };
+    }
+  },
+  {
+    id: 'csrd_parent',
+    short: 'EU CSRD — Parent Consolidated',
+    year: 2029,
+    deadline: '2029 for FY2028',
+    scope: 'Consolidated report covering all global operations',
+    jur: 'EU (non-EU parent)',
+    framework: 'ESRS / NESRS',
+    hint: 'active',
+    searchQ: 'EU CSRD non-EU parent consolidated 2029 NESRS timeline update',
+    computeStatus(p) {
+      const euRevOk = p.eu_revenue === 'over_450m';
+      const euSubRevOk = p.eu_sub_revenue === 'over_200m';
+      const isNonEuParent = ['us_eu','global'].includes(p.jurisdiction);
+      const thresholds = [
+        { label: 'Non-EU parent structure', met: isNonEuParent },
+        { label: 'EU net revenue >€450M', met: euRevOk },
+        { label: 'EU sub revenue >€200M', met: euSubRevOk },
+      ];
+      const status = (isNonEuParent && euRevOk && euSubRevOk) ? 'MANDATORY'
+        : (isNonEuParent && euRevOk) ? 'WATCH'
+        : 'NOT_APPLICABLE';
+      return { status, thresholds };
+    }
+  },
+  {
+    id: 'cbam',
+    short: 'EU CBAM — Carbon Border',
+    year: 2026,
+    deadline: 'In effect Jan 1, 2026',
+    scope: 'Carbon certificates on covered goods imported to EU',
+    jur: 'EU',
+    framework: 'EU ETS / Reg. 2023/956',
+    hint: 'active',
+    searchQ: 'EU CBAM 2026 scope bicycle consumer goods downstream applicability',
+    computeStatus(p) {
+      const hasEuOps = ['us_eu','eu_only','global'].includes(p.jurisdiction);
+      const coveredIndustry = ['manufacturing'].includes(p.industry); // steel/aluminium users
+      // Bicycles and consumer goods are NOT in covered sectors (cement, steel, aluminium,
+      // fertilizers, electricity, hydrogen). Not applicable unless importing covered raw materials.
+      const thresholds = [
+        { label: 'Covered sector (steel/aluminium/cement/etc.)', met: false },
+        { label: 'Bicycles/consumer goods NOT in scope', met: null },
+        { label: 'May have indirect exposure if importing aluminium', met: null },
+      ];
+      // Always NOT_APPLICABLE for bicycle/consumer goods as direct obligor
+      // Exception: manufacturing might import aluminium frames — flag as WATCH
+      const status = (p.industry === 'manufacturing' && hasEuOps) ? 'WATCH' : 'NOT_APPLICABLE';
+      return { status, thresholds };
+    }
+  },
+  {
+    id: 'csddd',
+    short: 'EU CSDDD — Supply Chain Due Diligence',
+    year: 2029,
+    deadline: 'July 26, 2029 (post-Omnibus)',
+    scope: 'Human rights + environmental due diligence — value chain',
+    jur: 'EU',
+    framework: 'Directive 2026/470',
+    hint: 'active',
+    searchQ: 'EU CSDDD Omnibus 2029 threshold 5000 employees supply chain update',
+    computeStatus(p) {
+      // Post-Omnibus: >5,000 employees AND >€1.5B turnover
+      const empOk = p.employees === 'over_1000'; // proxy — we don't have 5K bucket
+      const revOk = p.revenue === 'over_1b'; // proxy for >€1.5B
+      const thresholds = [
+        { label: '>5,000 employees (global)', met: null }, // can't determine from our dropdown
+        { label: '>€1.5B net turnover', met: null },       // can't determine precisely
+        { label: 'Revenue >$1B (proxy)', met: revOk },
+        { label: 'Employees >1,000 (proxy)', met: empOk },
+        { label: 'Both AND conditions required', met: null },
+      ];
+      // Conservative: mark WATCH if both proxies met (can't confirm 5K/€1.5B exactly)
+      const status = (empOk && revOk) ? 'WATCH' : 'NOT_APPLICABLE';
+      return { status, thresholds };
+    }
+  },
+  {
+    id: 'uk_cbam',
+    short: 'UK CBAM — Carbon Border',
+    year: 2027,
+    deadline: 'Expected 2027',
+    scope: 'UK carbon pricing: steel, aluminium, ceramics, cement, fertilizers, glass, hydrogen',
+    jur: 'UK',
+    framework: 'UK ETS',
+    hint: 'active',
+    searchQ: 'UK CBAM 2027 implementation requirements update bicycle consumer goods',
+    computeStatus(p) {
+      const thresholds = [
+        { label: 'Covered sector (steel/aluminium/etc.)', met: false },
+        { label: 'Bicycles/consumer goods not in scope', met: null },
+      ];
+      return { status: 'NOT_APPLICABLE', thresholds };
+    }
+  },
+  {
+    id: 'sec_climate',
+    short: 'SEC Climate Disclosure Rule',
+    year: 2027,
+    deadline: 'Suspended — pending litigation',
+    scope: 'Climate risk + Scope 1/2 GHG for SEC registrants',
+    jur: 'US',
+    framework: 'TCFD-aligned',
+    hint: 'suspended',
+    searchQ: 'SEC climate disclosure rule 2026 litigation status private companies',
+    computeStatus(p) {
+      // Only public companies (SEC registrants). Private = NOT_APPLICABLE.
+      const thresholds = [
+        { label: 'SEC registrant (public company) required', met: false },
+        { label: 'Private company — not applicable', met: null },
+        { label: 'Rule also suspended pending litigation', met: null },
+      ];
+      return { status: 'NOT_APPLICABLE', thresholds };
+    }
+  },
+  {
+    id: 'issb',
+    short: 'ISSB S1/S2 (Voluntary)',
+    year: 2026,
+    deadline: 'Voluntary — underpins CSRD/TCFD alignment',
+    scope: 'General sustainability (S1) + climate-related (S2) disclosures',
+    jur: 'Global',
+    framework: 'ISSB / IFRS Foundation',
+    hint: 'voluntary',
+    searchQ: 'ISSB S1 S2 voluntary adoption 2026 investor expectations update',
+    computeStatus(p) {
+      const thresholds = [
+        { label: 'Voluntary framework', met: null },
+        { label: 'Foundational for CSRD/TCFD alignment', met: null },
+      ];
+      return { status: 'VOLUNTARY', thresholds };
+    }
+  },
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────────────────────────
+let computedStatuses = {}; // id -> { status, thresholds }
+let aiExplanations = {};   // id -> string
+let liveUpdates = {};      // id -> { changed, summary, source }
+let busy = false;
+let assessed = false;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PROFILE CHANGE — reset stale flag
+// ─────────────────────────────────────────────────────────────────────────────
+function onProfileChange() {
+  if (assessed) {
+    document.getElementById('last-assessed').textContent = '⚠ Profile changed — reassess';
+    document.getElementById('last-assessed').style.color = 'var(--amber)';
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// READ PROFILE
+// ─────────────────────────────────────────────────────────────────────────────
+function getProfile() {
+  return {
+    revenue:       document.getElementById('revenue').value,
+    employees:     document.getElementById('employees').value,
+    eu_revenue:    document.getElementById('eu_revenue').value,
+    eu_sub_revenue:document.getElementById('eu_sub_revenue').value,
+    eu_employees:  document.getElementById('eu_employees').value,
+    jurisdiction:  document.getElementById('jurisdiction').value,
+    industry:      document.getElementById('industry').value,
+    california:    document.getElementById('california').value,
+  };
+}
+
+function profileLabel(p) {
+  const r={under_50m:'<$50M','50m_500m':'$50–500M','500m_1b':'$500M–1B',over_1b:'>$1B'};
+  const e={under_250:'<250','250_1000':'250–1K',over_1000:'>1K'};
+  return `${r[p.revenue]} · ${e[p.employees]} emp · ${p.jurisdiction}`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STEP 1: COMPUTE STATUSES DETERMINISTICALLY
+// ─────────────────────────────────────────────────────────────────────────────
+function computeAllStatuses(profile) {
+  const out = {};
+  REGS.forEach(r => { out[r.id] = r.computeStatus(profile); });
+  return out;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STEP 2: ASK CLAUDE ONLY FOR PLAIN-ENGLISH EXPLANATIONS
+// ─────────────────────────────────────────────────────────────────────────────
+function buildExplainPrompt(profile, statuses) {
+  const RM = {
+    revenue:{under_50m:'under $50M','50m_500m':'$50M–$500M','500m_1b':'$500M–$1B',over_1b:'over $1B'},
+    employees:{under_250:'under 250','250_1000':'250–1,000',over_1000:'over 1,000'},
+    eu_revenue:{none:'none/minimal',under_150m:'under €150M','150m_450m':'€150M–€450M',over_450m:'over €450M'},
+    eu_sub_revenue:{none:'no EU subsidiaries',under_40m:'under €40M','40m_200m':'€40M–€200M',over_200m:'over €200M'},
+    eu_employees:{none:'no EU subsidiaries',under_250:'under 250','250_1000':'250–1,000',over_1000:'over 1,000'},
+  };
+
+  const regLines = REGS.map(r => {
+    const s = statuses[r.id];
+    const chips = s.thresholds.map(t =>
+      t.met === true ? `✓ ${t.label}` : t.met === false ? `✗ ${t.label}` : `ℹ ${t.label}`
+    ).join('; ');
+    return `- ${r.id} [status already determined: ${s.status}] thresholds: ${chips}`;
+  }).join('\n');
+
+  return `You are a concise ESG analyst providing plain-English explanations. The applicability STATUS for each regulation has already been DETERMINED by rule-based logic — do NOT change it. Your job is ONLY to write a 1–2 sentence explanation of why each status is correct for this company.
+
+Company profile:
+- Revenue: ${RM.revenue[profile.revenue]}
+- Employees: ${RM.employees[profile.employees]}
+- EU parent revenue: ${RM.eu_revenue[profile.eu_revenue]}
+- EU largest subsidiary revenue: ${RM.eu_sub_revenue[profile.eu_sub_revenue]}
+- EU largest subsidiary employees: ${RM.eu_employees[profile.eu_employees]}
+- Jurisdiction: ${profile.jurisdiction}
+- Industry: ${profile.industry}
+- Does business in California: ${profile.california}
+
+Pre-determined statuses and threshold checks:
+${regLines}
+
+Write a plain-English 1–2 sentence explanation for each regulation that references the specific numbers. Do not second-guess or change the status.
+
+Respond ONLY as JSON (no markdown):
+{"explanations":{"reg_id":"explanation text"}}`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// API CALL
+// ─────────────────────────────────────────────────────────────────────────────
+async function callClaude(messages, tools) {
+  const body = { model:'claude-sonnet-4-20250514', max_tokens:1000, messages };
+  if (tools) body.tools = tools;
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  });
+  if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e.error?.message||`HTTP ${res.status}`); }
+  return res.json();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UI HELPERS
+// ─────────────────────────────────────────────────────────────────────────────
+function setBusy(on, msg, purple) {
+  busy = on;
+  const hasResults = assessed && Object.keys(aiExplanations).length > 0;
+  document.getElementById('emptyState').style.display = (on || hasResults) ? 'none' : 'flex';
+  const ls = document.getElementById('loadingState');
+  ls.style.display = on ? 'flex' : 'none';
+  document.getElementById('mainSpinner').className = 'spinner'+(purple?' purple':'');
+  if (msg) document.getElementById('loadingMsg').textContent = msg;
+  document.getElementById('results').style.display = (!on && hasResults) ? 'flex' : 'none';
+  document.getElementById('runBtn').disabled = on;
+  document.getElementById('updateBtn').disabled = on || !hasResults;
+}
+
+function setUpdStatus(msg, cls) {
+  const el = document.getElementById('updStatus');
+  el.textContent = msg;
+  el.className = 'upd-status'+(cls?' '+cls:'');
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBanner');
+  el.textContent = '⚠ '+msg;
+  el.classList.add('active');
+  setTimeout(()=>el.classList.remove('active'), 8000);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MAIN ASSESS
+// ─────────────────────────────────────────────────────────────────────────────
+async function runAnalysis() {
+  if (busy) return;
+  const profile = getProfile();
+
+  // Step 1: deterministic — instant
+  computedStatuses = computeAllStatuses(profile);
+  liveUpdates = {};
+
+  setBusy(true, 'Generating plain-English explanations...');
+
+  const msgs = ['Writing threshold explanations...','Annotating CSRD Omnibus logic...','Finalizing context...'];
+  let mi=0; const tick = setInterval(()=>{ mi=(mi+1)%msgs.length; document.getElementById('loadingMsg').textContent=msgs[mi]; }, 1500);
+
+  try {
+    const data = await callClaude([{role:'user', content:buildExplainPrompt(profile, computedStatuses)}]);
+    const txt = data.content?.find(b=>b.type==='text')?.text||'';
+    const parsed = JSON.parse(txt.replace(/```json|```/g,'').trim());
+    aiExplanations = parsed.explanations || {};
+    assessed = true;
+    clearInterval(tick);
+    setBusy(false);
+    renderTimeline(profile);
+    document.getElementById('profile-pill').textContent = profileLabel(profile);
+    const la = document.getElementById('last-assessed');
+    la.textContent = 'Assessed '+new Date().toLocaleTimeString();
+    la.style.color = 'var(--accent)';
+    la.style.display = '';
+  } catch(err) {
+    clearInterval(tick);
+    setBusy(false);
+    assessed = false;
+    showError('Failed to get explanations: '+err.message);
+    document.getElementById('emptyState').style.display = 'flex';
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CHECK FOR UPDATES (web search)
+// ─────────────────────────────────────────────────────────────────────────────
+async function checkForUpdates() {
+  if (busy || !assessed) return;
+  setBusy(true, 'Searching for recent regulatory updates...', true);
+  setUpdStatus('Searching web...', 'running');
+  document.getElementById('updatePanel').classList.remove('active');
+
+  const today = new Date().toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  const prompt = `You are an ESG regulatory analyst. Today is ${today}. Use web_search to find recent developments (past 6 months) for each regulation below. Report whether there has been a MATERIAL CHANGE or NO SIGNIFICANT CHANGE, with a 1–2 sentence summary and source URL.
+
+${REGS.map(r=>`${r.id} ("${r.short}"): search query: "${r.searchQ}"`).join('\n')}
+
+Respond ONLY as JSON (no markdown):
+{"results":{"reg_id":{"changed":true|false,"summary":"summary","source":"url or source name"}}}`;
+
+  const msgs = ['Searching CA SB 253 / SB 261...','Checking EU CSRD Omnibus news...','Searching CBAM and CSDDD...','Checking UK CBAM and SEC rule...','Compiling results...'];
+  let mi=0; const tick = setInterval(()=>{ mi=(mi+1)%msgs.length; document.getElementById('loadingMsg').textContent=msgs[mi]; }, 2400);
+
+  try {
+    const data = await callClaude(
+      [{role:'user', content:prompt}],
+      [{type:'web_search_20250305', name:'web_search'}]
+    );
+    clearInterval(tick);
+    const textBlock = [...(data.content||[])].reverse().find(b=>b.type==='text');
+    if (!textBlock) throw new Error('No text response from search.');
+    const parsed = JSON.parse(textBlock.text.replace(/```json|```/g,'').trim());
+    liveUpdates = parsed.results || {};
+    applyUpdatesToCards();
+    renderUpdatePanel();
+    setBusy(false);
+    const ls = document.getElementById('last-searched');
+    ls.textContent = '⟳ Searched '+new Date().toLocaleTimeString();
+    ls.style.display = '';
+    setUpdStatus('Search complete', 'done');
+    setTimeout(()=>setUpdStatus(''), 4000);
+  } catch(err) {
+    clearInterval(tick);
+    setBusy(false);
+    showError('Update search failed: '+err.message);
+    setUpdStatus('Search failed', 'err');
+    setTimeout(()=>setUpdStatus(''), 5000);
+  }
+}
+
+function applyUpdatesToCards() {
+  REGS.forEach(r => {
+    const u = liveUpdates[r.id];
+    const card = document.getElementById('card-'+r.id);
+    if (!card || !u) return;
+    if (u.changed) {
+      card.classList.add('has-update');
+      const note = card.querySelector('.card-upd-note');
+      if (note) note.textContent = '⚡ '+u.summary;
+    } else {
+      card.classList.remove('has-update');
+    }
+  });
+}
+
+function renderUpdatePanel() {
+  const changed = Object.entries(liveUpdates).filter(([,v])=>v.changed);
+  const unchanged = Object.entries(liveUpdates).filter(([,v])=>!v.changed);
+  let html = '';
+  if (!changed.length) {
+    html = '<div class="upanel-item unchanged"><div class="upanel-item-text" style="color:var(--text2)">No material changes found. All regulation statuses confirmed current.</div></div>';
+  } else {
+    changed.forEach(([id,u]) => {
+      const reg = REGS.find(r=>r.id===id);
+      html += `<div class="upanel-item changed">
+        <div class="upanel-item-name">${reg?reg.short:id}</div>
+        <div class="upanel-item-text">${u.summary}</div>
+        ${u.source?`<div class="upanel-item-src">Source: ${u.source}</div>`:''}
+      </div>`;
+    });
+    if (unchanged.length) {
+      html += `<div class="upanel-item unchanged"><div class="upanel-item-text" style="font-size:11px;color:var(--text3)">${unchanged.length} confirmed unchanged: ${unchanged.map(([id])=>{const r=REGS.find(x=>x.id===id);return r?r.short:id;}).join(', ')}</div></div>`;
+    }
+  }
+  document.getElementById('updateItems').innerHTML = html;
+  document.getElementById('updatePanel').classList.add('active');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RENDER
+// ─────────────────────────────────────────────────────────────────────────────
+function rerender() { if (assessed) renderTimeline(getProfile()); }
+
+function renderTimeline(profile) {
+  const showM = document.getElementById('show_mandatory').checked;
+  const showW = document.getElementById('show_watch').checked;
+  const showV = document.getElementById('show_voluntary').checked;
+  const showN = document.getElementById('show_na').checked;
+
+  const SL = {MANDATORY:'Mandatory',WATCH:'Watch',VOLUNTARY:'Voluntary',NOT_APPLICABLE:'N/A'};
+  const SC = {MANDATORY:'mandatory',WATCH:'watch',VOLUNTARY:'voluntary',NOT_APPLICABLE:'not-applicable'};
+  const chipIcon = { true:'✓', false:'✗', null:'·' };
+  const chipCls  = { true:'met', false:'unmet', null:'info' };
+
+  const counts = {MANDATORY:0,WATCH:0,VOLUNTARY:0,NOT_APPLICABLE:0};
+  REGS.forEach(r=>{ const s=computedStatuses[r.id]; if(s) counts[s.status]=(counts[s.status]||0)+1; });
+
+  let html = `<div class="summary-bar">
+    <div class="summary-card"><div class="val c-red">${counts.MANDATORY}</div><div class="lbl">Mandatory now</div></div>
+    <div class="summary-card"><div class="val c-amber">${counts.WATCH}</div><div class="lbl">Watch / enjoined</div></div>
+    <div class="summary-card"><div class="val c-blue">${counts.VOLUNTARY}</div><div class="lbl">Voluntary / best practice</div></div>
+    <div class="summary-card"><div class="val c-gray">${counts.NOT_APPLICABLE}</div><div class="lbl">Not applicable</div></div>
+  </div><div><div class="sec-hdr">Regulatory timeline</div><div class="timeline">`;
+
+  const years = [...new Set(REGS.map(r=>r.year))].sort();
+
+  years.forEach(year => {
+    const visible = REGS.filter(r => {
+      if (r.year !== year) return false;
+      const s = computedStatuses[r.id]; if (!s) return false;
+      if (s.status==='MANDATORY'      && !showM) return false;
+      if (s.status==='WATCH'          && !showW) return false;
+      if (s.status==='VOLUNTARY'      && !showV) return false;
+      if (s.status==='NOT_APPLICABLE' && !showN) return false;
+      return true;
+    });
+    if (!visible.length) return;
+
+    html += `<div class="tl-year">
+      <div class="year-lbl"><span class="year-num ${year===2026?'cur':''}">${year}</span></div>
+      <div class="year-track">
+        ${visible.map(r => {
+          const s = computedStatuses[r.id];
+          const sc = SC[s.status];
+          const isFlagged = r.hint==='enjoined'||r.hint==='suspended';
+          const upd = liveUpdates[r.id];
+          const hasUpd = upd && upd.changed;
+          const explanation = aiExplanations[r.id] || '';
+          const thresholdChips = s.thresholds.map(t => {
+            const mk = String(t.met);
+            return `<span class="chip ${chipCls[mk]}">${chipIcon[mk]} ${t.label}</span>`;
+          }).join('');
+
+          return `<div class="reg-card ${sc}${hasUpd?' has-update':''}" id="card-${r.id}">
+            <span class="upd-badge">updated</span>
+            <div>
+              <div class="reg-name">${r.short}</div>
+              <div class="reg-desc">${r.scope}</div>
+              <div class="threshold-row">${thresholdChips}</div>
+              <div class="reg-meta">
+                <span class="tag ${sc}">${SL[s.status]}</span>
+                ${isFlagged?'<span class="tag flagged">⚡ Enjoined/Suspended</span>':''}
+                <span class="tag scope">${r.jur}</span>
+                <span class="tag scope">${r.deadline}</span>
+              </div>
+              ${explanation ? `<div class="ai-analysis">${explanation}</div>` : ''}
+              <div class="card-upd-note">${hasUpd?'⚡ '+(upd.summary||''):''}</div>
+            </div>
+            <span class="status-badge ${sc}">${SL[s.status]}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  });
+
+  html += '</div></div>';
+  const el = document.getElementById('results');
+  el.innerHTML = html;
+  el.style.display = 'flex';
+}
+</script>
+</body>
+</html>
